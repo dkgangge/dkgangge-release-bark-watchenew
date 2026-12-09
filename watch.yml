@@ -1,0 +1,44 @@
+name: Release 更新推送 Bark
+
+# 每 10 分钟检查一次新 release（含 pre-release）
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-bark-watcher
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 检查 release 并推送 Bark
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          BARK_SERVER: ${{ vars.BARK_SERVER || 'https://api.day.app' }}
+          PER_REPO: '10'
+          MAX_PUSH_PER_RUN: '20'
+        run: node watch.mjs
+
+      - name: 保存状态
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update release state [skip ci]"
+            git push
+          fi
